@@ -6,7 +6,7 @@
 #include "simple_tlv.h"
 #include "logging.h"
 #include <esp_random.h>
-#include <mbedtls/sha1.h>
+#include "mbedtls_compat.h"
 #include <chrono>
 #include <TLV8.hpp>
 
@@ -45,7 +45,12 @@ std::vector<uint8_t> HKAuthenticationContext::getHashIdentifier(const std::vecto
   hashable.insert(hashable.end(), key.begin(), key.end());
   LOG(V, "Hashable: %s", red_log::bufToHexString(&hashable.front(), hashable.size()).c_str());
   std::vector<uint8_t> hash(32);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  size_t hash_len = 0;
+  psa_hash_compute(PSA_ALG_SHA_1, hashable.data(), hashable.size(), hash.data(), hash.size(), &hash_len);
+#else
   mbedtls_sha1(&hashable.front(), hashable.size(), hash.data());
+#endif
   LOG(V, "HashIdentifier: %s", red_log::bufToHexString(hash.data(), 32).c_str());
   return hash;
 }
