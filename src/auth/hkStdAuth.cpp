@@ -3,11 +3,8 @@
 #include "x963kdf.h"
 #include "logging.h"
 #include "simple_tlv.h"
-#include <mbedtls/hkdf.h>
-#include <mbedtls/ecp.h>
-#include <mbedtls/bignum.h>
+#include "mbedtls_compat.h"
 #include <TLV8.hpp>
-#include <mbedtls/ecdsa.h>
 #include <vector>
 /**
  * The function `Auth1_keys_generator` generates persistent and volatile keys using a shared key and
@@ -167,14 +164,14 @@ std::tuple<hkIssuer_t *, hkEndpoint_t *, DigitalKeySecureContext, std::vector<ui
 
         mbedtls_mpi_init(&r);
         mbedtls_mpi_init(&s);
-        mbedtls_ecp_group_load(&keypair.private_grp, MBEDTLS_ECP_DP_SECP256R1);
-        int pubImport = mbedtls_ecp_point_read_binary(&keypair.private_grp, &keypair.private_Q, foundEndpoint->endpoint_pk.data(), foundEndpoint->endpoint_pk.size());
+        mbedtls_ecp_group_load(&keypair.MBEDTLS_PRIVATE(grp), MBEDTLS_ECP_DP_SECP256R1);
+        int pubImport = mbedtls_ecp_point_read_binary(&keypair.MBEDTLS_PRIVATE(grp), &keypair.MBEDTLS_PRIVATE(Q), foundEndpoint->endpoint_pk.data(), foundEndpoint->endpoint_pk.size());
         LOG(V, "public key import result: %d", pubImport);
 
         mbedtls_mpi_read_binary(&r, signature.data(), signature.size() / 2);
         mbedtls_mpi_read_binary(&s, signature.data() + (signature.size() / 2), signature.size() / 2);
 
-        int result = mbedtls_ecdsa_verify(&keypair.private_grp, hash, 32, &keypair.private_Q, &r, &s);
+        int result = mbedtls_ecdsa_verify(&keypair.MBEDTLS_PRIVATE(grp), hash, 32, &keypair.MBEDTLS_PRIVATE(Q), &r, &s);
 
         mbedtls_mpi_free(&r);
         mbedtls_mpi_free(&s);

@@ -1,11 +1,8 @@
 #include <HK_HomeKit.h>
 #include "TLV8.hpp"
 #include "logging.h"
-#include <mbedtls/ecp.h>
-#include <mbedtls/sha256.h>
-#include <mbedtls/sha1.h>
+#include "mbedtls_compat.h"
 #include <esp_random.h>
-#include <mbedtls/error.h>
 #include <vector>
 
 HK_HomeKit::HK_HomeKit(readerData_t& readerData, nvs_handle& nvsHandle, const char* nvsKey, std::vector<uint8_t>& tlvData) : tlvData(tlvData), readerData(readerData), nvsHandle(nvsHandle), nvsKey(nvsKey) {
@@ -102,9 +99,9 @@ std::vector<uint8_t> HK_HomeKit::get_x(std::vector<uint8_t> &pubKey)
   int ecp_read = mbedtls_ecp_point_read_binary(&grp, &point, pubKey.data(), pubKey.size());
   if(ecp_read != 0)
     LOG(E, "ecp_read - %s", mbedtls_high_level_strerr(ecp_read));
-  size_t buffer_size_x = mbedtls_mpi_size(&point.private_X);
+  size_t buffer_size_x = mbedtls_mpi_size(&point.MBEDTLS_PRIVATE(X));
   std::vector<uint8_t> X(buffer_size_x);
-  int ecp_write = mbedtls_mpi_write_binary(&point.private_X, X.data(), buffer_size_x);
+  int ecp_write = mbedtls_mpi_write_binary(&point.MBEDTLS_PRIVATE(X), X.data(), buffer_size_x);
   if(ecp_write != 0)
     LOG(E, "ecp_write - %s", mbedtls_high_level_strerr(ecp_write));
   LOG(V, "PublicKey: %s, X Coordinate: %s", red_log::bufToHexString(pubKey.data(), pubKey.size()).c_str(), red_log::bufToHexString(X.data(), X.size()).c_str());
@@ -118,7 +115,7 @@ std::vector<uint8_t> HK_HomeKit::getPublicKey(uint8_t *privKey, size_t len)
   mbedtls_ecp_keypair keypair;
   mbedtls_ecp_keypair_init(&keypair);
   int ecp_key = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &keypair, privKey, len);
-  int ret = mbedtls_ecp_mul(&keypair.private_grp, &keypair.private_Q, &keypair.private_d, &keypair.private_grp.G, esp_rng, NULL);
+  int ret = mbedtls_ecp_mul(&keypair.MBEDTLS_PRIVATE(grp), &keypair.MBEDTLS_PRIVATE(Q), &keypair.MBEDTLS_PRIVATE(d), &keypair.MBEDTLS_PRIVATE(grp).G, esp_rng, NULL);
   if(ecp_key != 0){
     LOG(E, "ecp_write_1 - %s", mbedtls_high_level_strerr(ecp_key));
     return std::vector<uint8_t>();
@@ -129,7 +126,7 @@ std::vector<uint8_t> HK_HomeKit::getPublicKey(uint8_t *privKey, size_t len)
   }
     size_t olenPub = 0;
   std::vector<uint8_t> readerPublicKey(MBEDTLS_ECP_MAX_BYTES);
-  mbedtls_ecp_point_write_binary(&keypair.private_grp, &keypair.private_Q, MBEDTLS_ECP_PF_UNCOMPRESSED, &olenPub, readerPublicKey.data(), readerPublicKey.capacity());
+  mbedtls_ecp_point_write_binary(&keypair.MBEDTLS_PRIVATE(grp), &keypair.MBEDTLS_PRIVATE(Q), MBEDTLS_ECP_PF_UNCOMPRESSED, &olenPub, readerPublicKey.data(), readerPublicKey.capacity());
   readerPublicKey.resize(olenPub);
 
   // Cleanup
@@ -147,12 +144,17 @@ std::vector<uint8_t> HK_HomeKit::getHashIdentifier(const std::vector<uint8_t>& k
   hashable.insert(hashable.end(), key.begin(), key.end());
   // ESP_LOGV(TAG, "Hashable: {}", bufToHexString(&hashable.front(), hashable.size()).c_str());
   std::vector<uint8_t> hash(32);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  size_t hash_len = 0;
+  psa_hash_compute(sha256 ? PSA_ALG_SHA_256 : PSA_ALG_SHA_1, hashable.data(), hashable.size(), hash.data(), hash.size(), &hash_len);
+#else
   if (sha256) {
     mbedtls_sha256(&hashable.front(), hashable.size(), hash.data(), 0);
   }
   else {
     mbedtls_sha1(&hashable.front(), hashable.size(), hash.data());
   }
+#endif
   // ESP_LOGD(TAG, "HashIdentifier: {}", bufToHexString(hash.data(), 32).c_str());
   return hash;
 }

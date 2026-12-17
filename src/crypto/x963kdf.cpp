@@ -3,7 +3,7 @@
  */
 
 #include "x963kdf.h"
-#include <mbedtls/cmac.h>
+#include "mbedtls_compat.h"
 #include <esp_log.h>
 
 X963KDF::~X963KDF(){

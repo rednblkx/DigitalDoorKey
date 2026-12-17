@@ -3,9 +3,7 @@
  */
 
 #include <ISO18013SecureContext.h>
-#include <mbedtls/hkdf.h>
-#include <mbedtls/gcm.h>
-#include <mbedtls/error.h>
+#include "mbedtls_compat.h"
 #include <logging.h>
 #include <cbor.h>
 #include <nlohmann/json.hpp>

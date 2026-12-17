@@ -5,9 +5,7 @@
 #include "DigitalKeySecureContext.h"
 #include "logging.h"
 #include <string.h>
-#include <mbedtls/aes.h>
-#include <mbedtls/error.h>
-#include <mbedtls/cmac.h>
+#include "mbedtls_compat.h"
 
 /**
  * The function `pad_mode_3` pads a given message with a specified pad byte and block size, and returns

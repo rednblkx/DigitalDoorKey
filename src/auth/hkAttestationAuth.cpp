@@ -8,8 +8,7 @@
 #include <cstdint>
 #include <esp_random.h>
 #include <sodium/crypto_sign_ed25519.h>
-#include <mbedtls/sha256.h>
-#include <mbedtls/error.h>
+#include "mbedtls_compat.h"
 #include <cbor.h>
 #include <vector>
 
@@ -51,6 +50,16 @@ std::vector<unsigned char> HKAttestationAuth::attestation_salt(std::vector<unsig
   LOG(D, "CBOR MATERIAL DATA: %s", red_log::bufToHexString(buf, rootSize).c_str());
 
   std::vector<uint8_t> salt(32);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  size_t hash_len = 0;
+  psa_status_t shaRet = psa_hash_compute(PSA_ALG_SHA_256, buf, rootSize, salt.data(), salt.size(), &hash_len);
+
+  if (shaRet != PSA_SUCCESS)
+  {
+      LOG(E, "SHA256 Failed - %d", (int)shaRet);
+      return std::vector<unsigned char>();
+  }
+#else
   int shaRet = mbedtls_sha256(buf, rootSize, salt.data(), false);
 
   if (shaRet != 0)
@@ -58,6 +67,7 @@ std::vector<unsigned char> HKAttestationAuth::attestation_salt(std::vector<unsig
       LOG(E, "SHA256 Failed - %s", mbedtls_high_level_strerr(shaRet));
       return std::vector<unsigned char>();
   }
+#endif
 
   LOG(D, "ATTESTATION SALT: %s", red_log::bufToHexString(salt.data(), salt.size()).c_str());
 

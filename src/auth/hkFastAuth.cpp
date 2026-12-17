@@ -1,6 +1,6 @@
 #include "hkFastAuth.h"
 #include "logging.h"
-#include <mbedtls/hkdf.h>
+#include "mbedtls_compat.h"
 
 void HKFastAuth::pack(const uint8_t* buf, size_t buflen, uint8_t* out, size_t* olen) {
   std::move(buf, buf + buflen, out + *olen);
